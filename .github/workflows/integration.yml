@@ -71,7 +71,7 @@ jobs:
         working-directory: example.com
       - name: Install WordPress
         run: |
-          wp core install --url="http://example-https.com" --title="Example HTTPS" --admin_user="admin" --admin_password="password" --admin_email="admin@example.com"
+          wp core install --url="https://example-https.com" --title="Example HTTPS" --admin_user="admin" --admin_password="password" --admin_email="admin@example.com"
         working-directory: /srv/www/example-https.com/current
       - name: Deploy Redis site
         run: trellis deploy --extra-vars "web_user=runner project_git_repo=https://github.com/roots/bedrock.git" production redis.example.com
