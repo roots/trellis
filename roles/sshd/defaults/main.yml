@@ -74,8 +74,8 @@ ssh_host_key_algorithms:
   - '-*ecdsa*'
 
 ssh_identity_files:
-  - ~/.ssh/id_ed25519
   - ~/.ssh/id_mldsa44_ed25519
+  - ~/.ssh/id_ed25519
   - ~/.ssh/id_rsa
 
 ssh_send_env: []
