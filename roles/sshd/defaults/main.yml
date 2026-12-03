@@ -18,14 +18,10 @@ sshd_allow_agent_forwarding: true
 sshd_allow_tcp_forwarding: local
 sshd_challenge_response_authentication: false
 
-sshd_ciphers_default:
-  - chacha20-poly1305@openssh.com
-  - aes256-gcm@openssh.com
-  - aes128-gcm@openssh.com
-  - aes256-ctr
-  - aes192-ctr
-  - aes128-ctr
-
+# The `*_disabled` patterns are subtracted from the installed OpenSSH version's
+# default algorithms, so new algorithms are picked up as OpenSSH adds them.
+sshd_ciphers_disabled: []
+sshd_ciphers_default: "{{ sshd_algorithms.stdout | regex_search('(?m)^ciphers (.+)$', '\\1') | first | split(',') }}"
 sshd_ciphers_extra: []
 
 sshd_client_alive_interval: 600
@@ -35,21 +31,21 @@ sshd_host_keys:
   - /etc/ssh/ssh_host_ed25519_key
   - /etc/ssh/ssh_host_rsa_key
 
-sshd_kex_algorithms_default:
-  - curve25519-sha256@libssh.org
-  - diffie-hellman-group-exchange-sha256
+sshd_kex_algorithms_disabled:
+  - ecdh-sha2-*
+  - diffie-hellman-group14-sha256
 
+sshd_kex_algorithms_default: "{{ sshd_algorithms.stdout | regex_search('(?m)^kexalgorithms (.+)$', '\\1') | first | split(',') }}"
 sshd_kex_algorithms_extra: []
 
 sshd_login_grace_time: 30
 
-sshd_macs_default:
-  - hmac-sha2-512-etm@openssh.com
-  - hmac-sha2-256-etm@openssh.com
-  - umac-128-etm@openssh.com
-  - hmac-sha2-512
-  - hmac-sha2-256
+sshd_macs_disabled:
+  - '*sha1*'
+  - umac-64*
+  - umac-128@openssh.com
 
+sshd_macs_default: "{{ sshd_algorithms.stdout | regex_search('(?m)^macs (.+)$', '\\1') | first | split(',') }}"
 sshd_macs_extra: []
 
 sshd_password_authentication: false

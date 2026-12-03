@@ -46,7 +46,13 @@ This pattern spares `defaults/main.yml` from having repetitious `ssh` and `sshd`
 
 ### `Ciphers`, `KexAlgorithms`, and `MACs`
 
-The variables for `Ciphers`, `KexAlgorithms`, and `MACs` are split into `<varname>_default` and `<varname>_extra` (e.g., `sshd_macs_default` and `sshd_macs_extra`). The `<varname>_default` contains a list you will probably not need to change. You may use `<varname>_extra` to supplement the default lists. SSH connections involving older systems may require some of the less secure options below.
+The variables for `Ciphers`, `KexAlgorithms`, and `MACs` are split into `<varname>_disabled`, `<varname>_default`, and `<varname>_extra` (e.g., `sshd_macs_disabled`, `sshd_macs_default`, and `sshd_macs_extra`).
+
+* `<varname>_disabled` lists the algorithms (or [patterns](https://man.openbsd.org/ssh_config#PATTERNS)) to remove from the defaults of the OpenSSH version installed on the server.
+* `<varname>_default` is what remains of OpenSSH's defaults. It's looked up each time you provision, so algorithms added by a newer OpenSSH version are picked up automatically. Define it as a list to use a fixed allowlist instead, in which case `<varname>_disabled` has no effect.
+* `<varname>_extra` supplements the default list. An algorithm listed here is allowed even if it matches `<varname>_disabled`.
+
+SSH connections involving older systems may require some of the less secure options below.
 
 ```
 # group_vars/all/security.yml

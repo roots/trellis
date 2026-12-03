@@ -14,6 +14,23 @@
     path: /run/sshd
     state: directory
 
+- name: Get OpenSSH default algorithms without the disabled ones
+  command:
+    argv:
+      - /usr/sbin/sshd
+      - -T
+      - -f
+      - /dev/null
+      - -o
+      - Ciphers=-{{ sshd_ciphers_disabled | join(',') }}
+      - -o
+      - KexAlgorithms=-{{ sshd_kex_algorithms_disabled | join(',') }}
+      - -o
+      - MACs=-{{ sshd_macs_disabled | join(',') }}
+  register: sshd_algorithms
+  changed_when: false
+  check_mode: false
+
 - name: Create a secure sshd_config
   template:
     src: "{{ sshd_config }}"
