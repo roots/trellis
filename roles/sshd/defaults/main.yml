@@ -3,8 +3,9 @@
 # ----------------------------
 sshd_config: sshd_config.j2
 
-# Only options that differ from OpenSSH's defaults. Algorithms starting with `-`
-# are removed from OpenSSH's defaults, so new algorithms don't need to be added.
+# Only options that differ from OpenSSH's defaults. A list of algorithms that
+# begins with `-` is removed from OpenSSH's defaults instead of replacing them
+# (see `man sshd_config`), so new algorithms don't need to be added here.
 sshd_options_default:
   AddressFamily: inet
   AllowTcpForwarding: local
