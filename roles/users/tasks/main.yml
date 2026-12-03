@@ -67,14 +67,14 @@
 - name: Replace all user SSH keys with first non-empty key
   authorized_key:
     user: "{{ item.name }}"
-    key: "{{ (item['keys'] | select('truthy') | reject('match', 'ssh-mldsa') | list).0 }}"
+    key: "{{ (item['keys'] | select('truthy') | list).0 }}"
     exclusive: true
   loop: "{{ users | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
   when:
     - reset_user_ssh_keys | default(false)
-    - (item['keys'] | select('truthy') | reject('match', 'ssh-mldsa') | list | length) > 0
+    - (item['keys'] | select('truthy') | list | length) > 0
 
 - name: Add user SSH keys
   authorized_key:
@@ -83,31 +83,6 @@
   loop: "{{ users | default([]) | subelements('keys') }}"
   loop_control:
     label: "{{ item.0.name }}"
-  when: item.1 is not match('ssh-mldsa')
-
-# The authorized_key module doesn't support ML-DSA keys yet
-- name: Ensure .ssh directories exist for ML-DSA keys
-  file:
-    path: "~{{ item.0.name }}/.ssh"
-    state: directory
-    owner: "{{ item.0.name }}"
-    mode: '0700'
-  loop: "{{ users | default([]) | subelements('keys') }}"
-  loop_control:
-    label: "{{ item.0.name }}"
-  when: item.1 is match('ssh-mldsa')
-
-- name: Add user ML-DSA SSH keys
-  lineinfile:
-    path: "~{{ item.0.name }}/.ssh/authorized_keys"
-    line: "{{ item.1 }}"
-    create: true
-    owner: "{{ item.0.name }}"
-    mode: '0600'
-  loop: "{{ users | default([]) | subelements('keys') }}"
-  loop_control:
-    label: "{{ item.0.name }}"
-  when: item.1 is match('ssh-mldsa')
 
 - name: Add deploy SSH keys
   authorized_key:
