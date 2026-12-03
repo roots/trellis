@@ -7,6 +7,7 @@ users:
     groups:
       - "{{ web_group }}"
     keys:
+      - "{{ lookup('file', '~/.ssh/id_mldsa44_ed25519.pub', errors='ignore') }}"
       - "{{ lookup('file', '~/.ssh/id_rsa.pub', errors='ignore') }}"
       - "{{ lookup('file', '~/.ssh/id_ed25519.pub', errors='ignore') }}"
       # - https://github.com/username.keys
@@ -14,6 +15,7 @@ users:
     groups:
       - sudo
     keys:
+      - "{{ lookup('file', '~/.ssh/id_mldsa44_ed25519.pub', errors='ignore') }}"
       - "{{ lookup('file', '~/.ssh/id_rsa.pub', errors='ignore') }}"
       - "{{ lookup('file', '~/.ssh/id_ed25519.pub', errors='ignore') }}"
       # - https://github.com/username.keys
