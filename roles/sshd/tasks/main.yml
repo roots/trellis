@@ -14,7 +14,7 @@
     path: /run/sshd
     state: directory
 
-- name: Get OpenSSH default algorithms without the disabled ones
+- name: Get OpenSSH defaults without the disabled algorithms
   command:
     argv:
       - /usr/sbin/sshd
@@ -27,9 +27,16 @@
       - KexAlgorithms=-{{ sshd_kex_algorithms_disabled | join(',') }}
       - -o
       - MACs=-{{ sshd_macs_disabled | join(',') }}
-  register: sshd_algorithms
+  register: sshd_openssh_defaults
   changed_when: false
   check_mode: false
+
+- name: Generate ML-DSA host key
+  command: ssh-keygen -q -t mldsa44-ed25519 -N '' -f /etc/ssh/ssh_host_mldsa44_ed25519_key
+  args:
+    creates: /etc/ssh/ssh_host_mldsa44_ed25519_key
+  when: "'/etc/ssh/ssh_host_mldsa44_ed25519_key' in sshd_host_keys"
+  notify: restart ssh
 
 - name: Create a secure sshd_config
   template:

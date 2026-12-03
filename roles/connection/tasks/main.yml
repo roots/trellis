@@ -29,16 +29,16 @@
          | regex_replace('^[Hh]ost key for (\S+) has changed$', '\1') or inventory_known_host }}
     # The file holding the old key, from ssh's "Offending ED25519 key in FILE:LINE".
     known_hosts_file: >-
-      {{ connection_status.stdout | regex_search('Offending [A-Z0-9]+ key in [^ ]+?:[0-9]+') | default('', true)
-         | regex_replace('^Offending [A-Z0-9]+ key in (.+):[0-9]+$', '\1') }}
+      {{ connection_status.stdout | regex_search('Offending [A-Z0-9-]+ key in [^ ]+?:[0-9]+') | default('', true)
+         | regex_replace('^Offending [A-Z0-9-]+ key in (.+):[0-9]+$', '\1') }}
     # The -vvvv output also has fingerprints of the user's own keys, so match
     # the one ssh reports for the server.
     new_host_key: >-
       {{ connection_status.stdout
-         | regex_search('The fingerprint for the [A-Z0-9]+ key sent by the remote host is[^S]*SHA256:[A-Za-z0-9+/=]+')
+         | regex_search('The fingerprint for the [A-Z0-9-]+ key sent by the remote host is[^S]*SHA256:[A-Za-z0-9+/=]+')
          | default('', true) }}
     new_host_key_type: >-
-      {{ new_host_key | regex_replace('^The fingerprint for the ([A-Z0-9]+) key(?s:.*)$', '\1') }}
+      {{ new_host_key | regex_replace('^The fingerprint for the ([A-Z0-9-]+) key(?s:.*)$', '\1') }}
     new_host_key_fingerprint: "{{ new_host_key | regex_search('SHA256:[A-Za-z0-9+/=]+') | default('', true) }}"
   fail:
     msg: |
@@ -50,7 +50,7 @@
         {{ new_host_key_fingerprint }}
 
       To check it's your server's key, compare it with the output of
-      `ssh-keygen -lf /etc/ssh/ssh_host_{{ new_host_key_type | lower }}_key.pub` run on the
+      `ssh-keygen -lf /etc/ssh/ssh_host_{{ new_host_key_type | lower | replace('-', '_') }}_key.pub` run on the
       server (e.g., from your hosting provider's console).
       {% endif %}
 

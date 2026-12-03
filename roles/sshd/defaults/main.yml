@@ -21,21 +21,20 @@ sshd_challenge_response_authentication: false
 # The `*_disabled` patterns are subtracted from the installed OpenSSH version's
 # default algorithms, so new algorithms are picked up as OpenSSH adds them.
 sshd_ciphers_disabled: []
-sshd_ciphers_default: "{{ sshd_algorithms.stdout | regex_search('(?m)^ciphers (.+)$', '\\1') | first | split(',') }}"
+sshd_ciphers_default: "{{ sshd_openssh_defaults.stdout | regex_search('(?m)^ciphers (.+)$', '\\1') | first | split(',') }}"
 sshd_ciphers_extra: []
 
 sshd_client_alive_interval: 600
 sshd_debian_banner: false
 
-sshd_host_keys:
-  - /etc/ssh/ssh_host_ed25519_key
-  - /etc/ssh/ssh_host_rsa_key
+# The installed OpenSSH version's default host keys, except ECDSA
+sshd_host_keys: "{{ sshd_openssh_defaults.stdout | regex_findall('(?m)^hostkey (.+)$') | reject('search', 'ecdsa') | list }}"
 
 sshd_kex_algorithms_disabled:
   - ecdh-sha2-*
   - diffie-hellman-group14-sha256
 
-sshd_kex_algorithms_default: "{{ sshd_algorithms.stdout | regex_search('(?m)^kexalgorithms (.+)$', '\\1') | first | split(',') }}"
+sshd_kex_algorithms_default: "{{ sshd_openssh_defaults.stdout | regex_search('(?m)^kexalgorithms (.+)$', '\\1') | first | split(',') }}"
 sshd_kex_algorithms_extra: []
 
 sshd_login_grace_time: 30
@@ -45,7 +44,7 @@ sshd_macs_disabled:
   - umac-64*
   - umac-128@openssh.com
 
-sshd_macs_default: "{{ sshd_algorithms.stdout | regex_search('(?m)^macs (.+)$', '\\1') | first | split(',') }}"
+sshd_macs_default: "{{ sshd_openssh_defaults.stdout | regex_search('(?m)^macs (.+)$', '\\1') | first | split(',') }}"
 sshd_macs_extra: []
 
 sshd_password_authentication: false
@@ -70,14 +69,13 @@ ssh_port: 22
 ssh_compression: true
 ssh_gssapi_authentication: false
 
+# A list starting with `-` is removed from OpenSSH's defaults
 ssh_host_key_algorithms:
-  - ssh-ed25519-cert-v01@openssh.com
-  - ssh-rsa-cert-v01@openssh.com
-  - ssh-ed25519
-  - ssh-rsa
+  - '-*ecdsa*'
 
 ssh_identity_files:
   - ~/.ssh/id_ed25519
+  - ~/.ssh/id_mldsa44_ed25519
   - ~/.ssh/id_rsa
 
 ssh_send_env: []

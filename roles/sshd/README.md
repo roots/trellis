@@ -75,6 +75,12 @@ sshd_macs_extra:
   - hmac-sha1
 ```
 
+### Host keys
+
+`sshd_host_keys` defaults to the host keys the installed OpenSSH version uses, except ECDSA. With OpenSSH 10.6 or newer, that includes a hybrid post-quantum `ssh-mldsa44-ed25519` key, which Trellis generates if it doesn't exist. Define `sshd_host_keys` as a list to use specific keys instead.
+
+`ssh_host_key_algorithms` removes ECDSA from the host key algorithms the SSH client accepts by default. To use a fixed allowlist, define it as a list of algorithms that doesn't start with `-`.
+
 ## Customize via child templates
 
 If you can't [customize via variables](#customize-via-variables) because the template doesn't include a variable for the setting you want to change, first check the [full configuration](#full-configuration) to verify that the default in effect is not what you want. If you need to make a change, you may create a child template to override the default template.
