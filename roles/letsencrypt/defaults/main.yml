@@ -38,9 +38,8 @@ letsencrypt_keys_dir: "{{ nginx_ssl_path }}/letsencrypt"
 letsencrypt_certs_dir: "{{ nginx_ssl_path }}/letsencrypt"
 
 # the minimum age (in days) after which a certificate will be renewed
-letsencrypt_min_renewal_age: 60
+letsencrypt_min_renewal_age: 30
 
-# the days of a month the cronjob should be run. Make sure to run it rather often, three times per month is a pretty
-# good value. It does not harm to run it often, as it will only regenerate certificates that have passed a certain age
-# (60 days by default).
-letsencrypt_cronjob_daysofmonth: 1,11,21
+# the days of a month the cronjob should be run. It does not harm to run it often, as it will only regenerate
+# certificates that have passed a certain age (30 days by default). Running it daily leaves time to retry failed renewals.
+letsencrypt_cronjob_daysofmonth: '*'
