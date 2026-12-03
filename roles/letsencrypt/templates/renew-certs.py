@@ -22,11 +22,7 @@ for site in {{ sites_using_letsencrypt }}:
               'server.yml playbook) with `--tags letsencrypt`'.format(csr_path), file=sys.stderr)
         continue
 
-    elif os.access(bundled_hashed_cert_path, os.F_OK) and time.time() - os.stat(bundled_hashed_cert_path).st_mtime < {{ letsencrypt_min_renewal_age }} * 86400:
-        print('Certificate file {} already exists and is younger than {{ letsencrypt_min_renewal_age }} days. '
-              'Not creating a new certificate.'.format(bundled_hashed_cert_path))
-
-    else:
+    elif not os.access(bundled_hashed_cert_path, os.F_OK) or time.time() - os.stat(bundled_hashed_cert_path).st_mtime >= {{ letsencrypt_min_renewal_age }} * 86400:
         cmd = ('/usr/bin/env python3 {{ acme_tiny_software_directory }}/acme_tiny.py '
             '--quiet '
             '--ca {{ letsencrypt_ca }} '
