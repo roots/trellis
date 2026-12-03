@@ -3,85 +3,52 @@
 # ----------------------------
 sshd_config: sshd_config.j2
 
-sshd_ports:
-  - 22
+# Only options that differ from OpenSSH's defaults. Algorithms starting with `-`
+# are removed from OpenSSH's defaults, so new algorithms don't need to be added.
+sshd_options_default:
+  AddressFamily: inet
+  AllowTcpForwarding: local
+  ClientAliveInterval: 600
+  DebianBanner: false
+  HostKeyAlgorithms: -*ecdsa*
+  KbdInteractiveAuthentication: false
+  KexAlgorithms: -ecdh-sha2-*,diffie-hellman-group14-sha256
+  LoginGraceTime: 30
+  MACs: -*sha1*,umac-64*,umac-128@openssh.com
+  PasswordAuthentication: "{{ sshd_password_authentication }}"
+  PermitRootLogin: "{{ sshd_permit_root_login }}"
+  PrintLastLog: false
+  PrintMotd: false
+  Subsystem: sftp internal-sftp
+  TCPKeepAlive: false
+  UsePAM: true
 
-sshd_listen_addresses:
-  - 0.0.0.0
-
-sshd_protocol: 2
-
-sshd_accept_env: []
-
-sshd_address_family: inet
-sshd_allow_agent_forwarding: true
-sshd_allow_tcp_forwarding: local
-sshd_challenge_response_authentication: false
-
-# The `*_disabled` patterns are subtracted from the installed OpenSSH version's
-# default algorithms, so new algorithms are picked up as OpenSSH adds them.
-sshd_ciphers_disabled: []
-sshd_ciphers_default: "{{ sshd_openssh_defaults.stdout | regex_search('(?m)^ciphers (.+)$', '\\1') | first | split(',') }}"
-sshd_ciphers_extra: []
-
-sshd_client_alive_interval: 600
-sshd_debian_banner: false
-
-# The installed OpenSSH version's default host keys, except ECDSA
-sshd_host_keys: "{{ sshd_openssh_defaults.stdout | regex_findall('(?m)^hostkey (.+)$') | reject('search', 'ecdsa') | list }}"
-
-sshd_kex_algorithms_disabled:
-  - ecdh-sha2-*
-  - diffie-hellman-group14-sha256
-
-sshd_kex_algorithms_default: "{{ sshd_openssh_defaults.stdout | regex_search('(?m)^kexalgorithms (.+)$', '\\1') | first | split(',') }}"
-sshd_kex_algorithms_extra: []
-
-sshd_login_grace_time: 30
-
-sshd_macs_disabled:
-  - '*sha1*'
-  - umac-64*
-  - umac-128@openssh.com
-
-sshd_macs_default: "{{ sshd_openssh_defaults.stdout | regex_search('(?m)^macs (.+)$', '\\1') | first | split(',') }}"
-sshd_macs_extra: []
+sshd_options_custom: {}
+sshd_options: "{{ sshd_options_default | combine(sshd_options_custom) }}"
 
 sshd_password_authentication: false
 sshd_permit_root_login: true
-sshd_print_last_log: false
-sshd_print_motd: false
-sshd_subsystem: sftp internal-sftp
-sshd_tcp_keep_alive: false
-
-# PAM authentication enabled to avoid Debian bug with openssh-server.
-# https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=751636
-# can change to `false` once Canonical Main repository includes openssh 1:7.2p2-6
-sshd_use_pam: true
-
-sshd_x11_forwarding: false
 
 
 # ssh_config
 # ----------------------------
 ssh_config: ssh_config.j2
-ssh_port: 22
-ssh_compression: true
-ssh_gssapi_authentication: false
 
-# A list starting with `-` is removed from OpenSSH's defaults
-ssh_host_key_algorithms:
-  - '-*ecdsa*'
+ssh_options_default:
+  AddressFamily: inet
+  Compression: true
+  HostKeyAlgorithms: -*ecdsa*
+  IdentityFile:
+    - ~/.ssh/id_mldsa44_ed25519
+    - ~/.ssh/id_ed25519
+    - ~/.ssh/id_rsa
+  KbdInteractiveAuthentication: false
+  KexAlgorithms: -ecdh-sha2-*,diffie-hellman-group14-sha256
+  MACs: -*sha1*,umac-64*,umac-128@openssh.com
+  PasswordAuthentication: "{{ sshd_password_authentication }}"
 
-ssh_identity_files:
-  - ~/.ssh/id_mldsa44_ed25519
-  - ~/.ssh/id_ed25519
-  - ~/.ssh/id_rsa
-
-ssh_send_env: []
-
-ssh_strict_host_key_checking: ask
-ssh_use_roaming: false
+ssh_options_custom: {}
+ssh_options: "{{ ssh_options_default | combine(ssh_options_custom) }}"
 
 sshd_packages_default:
   openssh-server: "{{ apt_security_package_state }}"

@@ -1,4 +1,15 @@
 ---
+- name: Fail if removed SSH variables are set
+  vars:
+    removed_vars: "{{ lookup('varnames', ssh_removed_vars_pattern, wantlist=True) }}"
+  fail:
+    msg: |
+      These variables have been replaced by `sshd_options_custom` and `ssh_options_custom`:
+      {{ removed_vars | join(', ') }}
+
+      Update your group_vars. See `roles/sshd/README.md`.
+  when: removed_vars | length > 0
+
 - name: Ensure latest SSH server and client are installed
   apt:
     name: "{{ item.key }}"
@@ -14,20 +25,9 @@
     path: /run/sshd
     state: directory
 
-- name: Get OpenSSH defaults without the disabled algorithms
-  command:
-    argv:
-      - /usr/sbin/sshd
-      - -T
-      - -f
-      - /dev/null
-      - -o
-      - Ciphers=-{{ sshd_ciphers_disabled | join(',') }}
-      - -o
-      - KexAlgorithms=-{{ sshd_kex_algorithms_disabled | join(',') }}
-      - -o
-      - MACs=-{{ sshd_macs_disabled | join(',') }}
-  register: sshd_openssh_defaults
+- name: Get supported SSH key types
+  command: ssh -Q key
+  register: ssh_key_types
   changed_when: false
   check_mode: false
 
@@ -35,7 +35,7 @@
   command: ssh-keygen -q -t mldsa44-ed25519 -N '' -f /etc/ssh/ssh_host_mldsa44_ed25519_key
   args:
     creates: /etc/ssh/ssh_host_mldsa44_ed25519_key
-  when: "'/etc/ssh/ssh_host_mldsa44_ed25519_key' in sshd_host_keys"
+  when: "'ssh-mldsa44-ed25519' in ssh_key_types.stdout_lines"
   notify: restart ssh
 
 - name: Create a secure sshd_config
