@@ -64,56 +64,75 @@
     validate: "/usr/sbin/visudo -cf %s"
   when: web_sudoers[0] is defined
 
-- name: Replace all user SSH keys with first non-empty key
+- name: Fetch user SSH keys from URLs
+  uri:
+    url: "{{ item }}"
+    return_content: true
+  loop: "{{ users | default([]) | map(attribute='keys', default=[]) | flatten | select('truthy') | select('match', 'https?://') | unique }}"
+  register: user_ssh_key_urls
+  check_mode: false
+
+- name: Collect user SSH keys
+  set_fact:
+    user_ssh_keys: >-
+      {{ users | default([]) | ssh_authorized_keys(
+           user_ssh_key_urls.results | default([]),
+           {web_user: query('file', *query('fileglob', 'public_keys/*.pub'))}
+         ) }}
+
+- name: Check supported SSH key types
+  command: ssh -Q key
+  register: user_ssh_key_types
+  changed_when: false
+  check_mode: false
+  when: reset_user_ssh_keys | default(false)
+
+- name: Replace all user SSH keys
   authorized_key:
     user: "{{ item.name }}"
-    key: "{{ (item['keys'] | select('truthy') | reject('match', 'ssh-mldsa') | list).0 }}"
+    key: "{{ user_ssh_keys | selectattr('user', 'equalto', item.name) | rejectattr('mldsa') | map(attribute='key') | join('\n') }}"
     exclusive: true
   loop: "{{ users | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
   when:
     - reset_user_ssh_keys | default(false)
-    - (item['keys'] | select('truthy') | reject('match', 'ssh-mldsa') | list | length) > 0
+    - >-
+      user_ssh_keys | selectattr('user', 'equalto', item.name) | rejectattr('mldsa') | list | length > 0 or
+      ('ssh-mldsa44-ed25519' in user_ssh_key_types.stdout_lines and
+       user_ssh_keys | selectattr('user', 'equalto', item.name) | list | length > 0)
 
 - name: Add user SSH keys
   authorized_key:
-    user: "{{ item.0.name }}"
-    key: "{{ item.1 }}"
-  loop: "{{ users | default([]) | subelements('keys') }}"
+    user: "{{ item.user }}"
+    key: "{{ item.key }}"
+  loop: "{{ user_ssh_keys | rejectattr('mldsa') }}"
   loop_control:
-    label: "{{ item.0.name }}"
-  when: item.1 is not match('ssh-mldsa')
+    label: "{{ item.user }}"
 
 # The authorized_key module doesn't support ML-DSA keys yet
 - name: Ensure .ssh directories exist for ML-DSA keys
   file:
-    path: "~{{ item.0.name }}/.ssh"
+    path: "~{{ item.user }}/.ssh"
     state: directory
-    owner: "{{ item.0.name }}"
+    owner: "{{ item.user }}"
+    group: "{{ item.group | default(omit, true) }}"
     mode: '0700'
-  loop: "{{ users | default([]) | subelements('keys') }}"
+  loop: "{{ user_ssh_keys | selectattr('mldsa') | unique(attribute='user') }}"
   loop_control:
-    label: "{{ item.0.name }}"
-  when: item.1 is match('ssh-mldsa')
+    label: "{{ item.user }}"
 
 - name: Add user ML-DSA SSH keys
   lineinfile:
-    path: "~{{ item.0.name }}/.ssh/authorized_keys"
-    line: "{{ item.1 }}"
+    path: "~{{ item.user }}/.ssh/authorized_keys"
+    line: "{{ item.key }}"
     create: true
-    owner: "{{ item.0.name }}"
+    owner: "{{ item.user }}"
+    group: "{{ item.group | default(omit, true) }}"
     mode: '0600'
-  loop: "{{ users | default([]) | subelements('keys') }}"
+  loop: "{{ user_ssh_keys | selectattr('mldsa') }}"
   loop_control:
-    label: "{{ item.0.name }}"
-  when: item.1 is match('ssh-mldsa')
-
-- name: Add deploy SSH keys
-  authorized_key:
-    user: "{{ web_user }}"
-    key: "{{ lookup('file', item) }}"
-  with_fileglob: 'public_keys/*.pub'
+    label: "{{ item.user }}"
 
 - name: Check whether Ansible can connect as admin_user
   command: ansible {{ inventory_hostname }} -m ping -u {{ admin_user }} {{ cli_options | default('') }}
