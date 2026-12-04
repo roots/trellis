@@ -25,8 +25,8 @@ nginx_resolver_timeout: 5s
 
 # ACME (Let's Encrypt) params
 acme_server: https://acme-v02.api.letsencrypt.org/directory
-acme_account_key_type: ecdsa:256
-acme_certificate_key_type: ecdsa:256
+acme_account_key_type: ecdsa:384
+acme_certificate_key_type: ecdsa:384
 acme_ssl_verify: "on"
 nginx_acme_state_path: /var/lib/nginx/acme
 nginx_acme_zone_size: 1M
