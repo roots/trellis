@@ -82,3 +82,36 @@
   loop_control:
     label: "{{ item.key }}"
   notify: reload nginx
+
+- name: Apply Nginx config changes
+  meta: flush_handlers
+
+- name: Wait for Let's Encrypt certificates
+  shell: |
+    set -o pipefail
+    for attempt in $(seq {{ (acme_certificate_timeout | int / 5) | round(0, 'ceil') | int }}); do
+      missing=""
+      for host in {{ site_hosts | map('quote') | join(' ') }}; do
+        cert=$(openssl s_client -connect 127.0.0.1:443 -servername "$host" </dev/null 2>/dev/null | openssl x509 2>/dev/null) &&
+          openssl x509 -noout -checkend 0 <<< "$cert" >/dev/null &&
+          openssl x509 -noout -ext subjectAltName <<< "$cert" | grep -qE "DNS:${host//./\\.}(,|$)" ||
+          missing="$missing $host"
+      done
+      [ -z "$missing" ] && exit 0
+      sleep 5
+    done
+    echo "No valid Let's Encrypt certificate after {{ acme_certificate_timeout }} seconds for:$missing" >&2
+    echo "Recent ACME errors ({{ nginx_logs_root }}/error.log):" >&2
+    errors=$(grep -i acme {{ nginx_logs_root }}/error.log | grep -v "cannot load certificate" | tail -n 10)
+    echo "${errors:-$(tail -n 10 {{ nginx_logs_root }}/error.log)}" >&2
+    exit 1
+  args:
+    executable: /bin/bash
+  changed_when: false
+  loop: "{{ wordpress_sites | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - ssl_enabled
+    - item.value.ssl.provider | default('manual') == 'letsencrypt'
+    - not ansible_check_mode

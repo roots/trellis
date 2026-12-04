@@ -28,6 +28,7 @@ acme_server: https://acme-v02.api.letsencrypt.org/directory
 acme_account_key_type: ecdsa:384
 acme_certificate_key_type: ecdsa:384
 acme_ssl_verify: "on"
+acme_certificate_timeout: 120
 nginx_acme_state_path: /var/lib/nginx/acme
 nginx_acme_zone_size: 1M
 
