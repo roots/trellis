@@ -82,3 +82,9 @@ jobs:
         working-directory: /srv/www/redis.example.com/current
       - name: Run integration assertions
         run: pytest -q -ra tests/integration
+      - name: Show server logs
+        if: failure()
+        run: |
+          sudo tail -n 50 /var/log/nginx/error.log
+          sudo grep -h acme-challenge /var/log/nginx/access.log /srv/www/*/logs/access.log || true
+          sudo journalctl -u step-ca --no-pager | tail -n 50
