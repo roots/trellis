@@ -44,7 +44,7 @@
     content: "load_module modules/ngx_http_acme_module.so;\n"
     dest: "{{ nginx_path }}/modules-enabled/50-mod-http-acme.conf"
     mode: '0644'
-  notify: reload nginx
+  notify: restart nginx
 
 - name: Ensure site directories exist
   file:

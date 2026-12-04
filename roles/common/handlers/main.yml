@@ -17,4 +17,16 @@
     state: restarted
   become: yes
 
+- name: restart nginx
+  command: nginx -t
+  notify: perform nginx restart
+  changed_when: true
+  become: yes
+
+- name: perform nginx restart
+  service:
+    name: nginx
+    state: restarted
+  become: yes
+
 - import_tasks: reload_nginx.yml
