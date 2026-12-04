@@ -101,3 +101,6 @@
     name: nginx
     enabled: yes
     state: started
+
+- name: Apply Nginx config changes
+  meta: flush_handlers
