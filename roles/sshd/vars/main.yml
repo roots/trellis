@@ -1,0 +1,46 @@
+---
+ssh_removed_vars:
+  - ssh_address_family
+  - ssh_challenge_response_authentication
+  - ssh_ciphers_default
+  - ssh_ciphers_extra
+  - ssh_compression
+  - ssh_gssapi_authentication
+  - ssh_host_key_algorithms
+  - ssh_identity_files
+  - ssh_kex_algorithms_default
+  - ssh_kex_algorithms_extra
+  - ssh_macs_default
+  - ssh_macs_extra
+  - ssh_password_authentication
+  - ssh_port
+  - ssh_protocol
+  - ssh_send_env
+  - ssh_strict_host_key_checking
+  - ssh_use_roaming
+  - sshd_accept_env
+  - sshd_address_family
+  - sshd_allow_agent_forwarding
+  - sshd_allow_tcp_forwarding
+  - sshd_challenge_response_authentication
+  - sshd_ciphers_default
+  - sshd_ciphers_extra
+  - sshd_client_alive_interval
+  - sshd_debian_banner
+  - sshd_host_keys
+  - sshd_kex_algorithms_default
+  - sshd_kex_algorithms_extra
+  - sshd_listen_addresses
+  - sshd_login_grace_time
+  - sshd_macs_default
+  - sshd_macs_extra
+  - sshd_ports
+  - sshd_print_last_log
+  - sshd_print_motd
+  - sshd_protocol
+  - sshd_subsystem
+  - sshd_tcp_keep_alive
+  - sshd_use_pam
+  - sshd_x11_forwarding
+
+ssh_removed_vars_pattern: "^({{ ssh_removed_vars | join('|') }})$"
