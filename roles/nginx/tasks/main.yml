@@ -22,16 +22,30 @@
   retries: 3
   delay: 5
 
+- name: Prefer packages from the Nginx repository
+  # The Acme module must match the installed Nginx version exactly. Pinning the
+  # repository above 1000 lets apt downgrade Nginx when it's newer than what the
+  # repository has, e.g. servers on mainline from before Trellis used stable.
+  copy:
+    dest: /etc/apt/preferences.d/nginx
+    content: |
+      Package: *
+      Pin: origin {{ nginx_repo_uri | urlsplit('hostname') }}
+      Pin-Priority: 1001
+    mode: '0644'
+
 - name: Install Nginx
   ansible.builtin.apt:
     name: "{{ nginx_package }}"
     state: "{{ nginx_package_state | default(apt_package_state) }}"
+    allow_downgrade: true
     update_cache: true
 
 - name: Install Nginx Acme module
   ansible.builtin.apt:
     name: nginx-module-acme
     state: "{{ nginx_package_state | default(apt_package_state) }}"
+    allow_downgrade: true
 
 - name: Ensure modules-enabled directory exists
   file:
