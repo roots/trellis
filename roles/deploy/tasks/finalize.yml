@@ -14,7 +14,7 @@
   when: include_path.stat.exists
   tags: deploy-finalize-before
 
-- name: Ensure per-release runtime writable paths are group-writable
+- name: Ensure runtime writable paths are group-writable
   include_tasks: runtime-writable-paths.yml
   when: wordpress_runtime_hardened | default(false)
 
@@ -41,7 +41,7 @@
   when: include_path.stat.exists
   tags: deploy-finalize-after
 
-- name: Ensure per-release runtime writable paths are group-writable
+- name: Ensure runtime writable paths are group-writable
   include_tasks: runtime-writable-paths.yml
   when: wordpress_runtime_hardened | default(false)
 
