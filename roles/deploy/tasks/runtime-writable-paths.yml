@@ -7,14 +7,22 @@
 # `wp` commands run during the deploy can create directories inside these paths
 # with modes the runtime user can't write to (e.g. Acorn creates its cache
 # directories with a hardcoded 0755), so everything the web user owns in them is
-# made group-writable. This runs before and after the release is made current.
-# After the release is current, php-fpm may delete cache files or create
-# directories the web user can't read while find walks them, so those errors
-# don't fail the deploy.
-- name: Handle per-release runtime writable paths
+# made group-writable.
+#
+# Shared writable paths (e.g. `shared/uploads`) are owned by the runtime user at
+# provision time, but only at the top level. Anything inside them the web user
+# created (uploads from before hardening was enabled, a restored uploads archive,
+# or `wp` commands run during deploys) is made group-writable too.
+#
+# This runs before and after the release is made current. After the release is
+# current, php-fpm may delete cache files or create directories the web user
+# can't read while find walks them, so those errors don't fail the deploy.
+- name: Handle runtime writable paths
   vars:
     current_path_prefix: "^{{ project_current_path | regex_escape }}/"
-    release_writable_paths: "{{ project.runtime_writable_paths | default(wordpress_runtime_writable_paths | default([])) | select('match', current_path_prefix ~ '.+') | map('regex_replace', current_path_prefix, '') | list }}"
+    runtime_writable_paths: "{{ project.runtime_writable_paths | default(wordpress_runtime_writable_paths | default([])) }}"
+    release_writable_paths: "{{ runtime_writable_paths | select('match', current_path_prefix ~ '.+') | map('regex_replace', current_path_prefix, '') | list }}"
+    shared_writable_paths: "{{ runtime_writable_paths | reject('match', current_path_prefix) | list }}"
   block:
     - name: Ensure per-release writable paths exist
       file:
@@ -25,19 +33,23 @@
       loop_control:
         loop_var: release_path
 
-    - name: Make per-release writable paths group-writable
+    - name: Make runtime writable paths group-writable
+      # `-printf .` instead of `-print`: the first run on a large uploads
+      # directory can match every file in it.
       command: >-
-        find {{ (deploy_helper.new_release_path ~ '/' ~ release_path) | quote }}
+        find {{ writable_path | quote }}
         -ignore_readdir_race
         -user {{ web_user | quote }} ! -type l ! -perm -g=w
-        -print -exec chmod g+w {} +
-      loop: "{{ release_writable_paths }}"
+        -printf . -exec chmod g+w {} +
+      loop: >-
+        {{ release_writable_paths | map('regex_replace', '^', deploy_helper.new_release_path ~ '/') | list
+        + shared_writable_paths | map('regex_replace', '^', project_root ~ '/') | list }}
       loop_control:
-        loop_var: release_path
-      register: release_writable_paths_chmod
-      changed_when: release_writable_paths_chmod.stdout != ''
+        loop_var: writable_path
+      register: runtime_writable_paths_chmod
+      changed_when: runtime_writable_paths_chmod.stdout != ''
       failed_when: >-
-        release_writable_paths_chmod.rc != 0 and
-        release_writable_paths_chmod.stderr_lines
+        runtime_writable_paths_chmod.rc != 0 and
+        runtime_writable_paths_chmod.stderr_lines
         | reject('search', 'No such file or directory|Permission denied')
         | list | length > 0
