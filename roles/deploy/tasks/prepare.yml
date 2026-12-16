@@ -30,6 +30,12 @@
     mode: '0755'
     state: directory
 
+- name: write unfinished file
+  file:
+    path: "{{ deploy_helper.new_release_path }}/{{ deploy_helper.unfinished_filename }}"
+    mode: '0744'
+    state: touch
+
 - name: Run git archive to populate new build dir
   shell: |
     set -eo pipefail
@@ -47,12 +53,6 @@
     chdir: "{{ project_source_path }}"
     executable: /bin/bash
   when: project.repo_subtree_path is defined
-
-- name: write unfinished file
-  file:
-    path: "{{ deploy_helper.new_release_path }}/{{ deploy_helper.unfinished_filename }}"
-    mode: '0744'
-    state: touch
 
 - name: Check if deploy_prepare_after scripts exist
   stat:
