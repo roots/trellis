@@ -73,6 +73,14 @@
   loop_control:
     label: "{{ item.key }}"
 
+- name: Remove Xdebug
+  apt:
+    name: "php*-xdebug"
+    state: absent
+    purge: true
+  when: (php_extensions | combine(apt_packages)).keys() | select('search', 'xdebug') | list | length == 0
+  notify: reload php-fpm
+
 - name: Ensure correct PHP version selected
   community.general.alternatives:
     name: php
