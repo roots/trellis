@@ -28,5 +28,3 @@ php_memcached_packages:
 
 php_redis_packages:
   "php{{ php_version }}-redis": "{{ apt_package_state }}"
-
-php_xdebug_package: "php{{ php_version }}-xdebug"
