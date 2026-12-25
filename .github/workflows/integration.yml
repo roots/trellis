@@ -11,7 +11,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - run: mkdir $HOME/.ssh
       - name: Remove and cleanup mysql
@@ -28,9 +28,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - name: Install test dependencies
         run: pip install -r requirements-dev.txt
       - uses: ./.github/actions/setup-step-ca
@@ -54,7 +54,7 @@ jobs:
       - run: trellis exec ansible-playbook --version
         working-directory: example.com/trellis
       - name: Provision
-        run: trellis provision --extra-vars "web_user=runner letsencrypt_ca=https://127.0.0.1:8443/acme/acme" production
+        run: trellis provision --extra-vars "web_user=runner acme_server=https://127.0.0.1:8443/acme/acme/directory acme_ssl_verify=off" production
         working-directory: example.com
       - name: Deploy non-https site
         run: trellis deploy --extra-vars "web_user=runner project_git_repo=https://github.com/roots/bedrock.git" production example.com
@@ -71,7 +71,7 @@ jobs:
         working-directory: example.com
       - name: Install WordPress
         run: |
-          wp core install --url="http://example-https.com" --title="Example HTTPS" --admin_user="admin" --admin_password="password" --admin_email="admin@example.com"
+          wp core install --url="https://example-https.com" --title="Example HTTPS" --admin_user="admin" --admin_password="password" --admin_email="admin@example.com"
         working-directory: /srv/www/example-https.com/current
       - name: Deploy Redis site
         run: trellis deploy --extra-vars "web_user=runner project_git_repo=https://github.com/roots/bedrock.git" production redis.example.com
@@ -82,3 +82,9 @@ jobs:
         working-directory: /srv/www/redis.example.com/current
       - name: Run integration assertions
         run: pytest -q -ra tests/integration
+      - name: Show server logs
+        if: failure()
+        run: |
+          sudo tail -n 50 /var/log/nginx/error.log
+          sudo grep -h acme-challenge /var/log/nginx/access.log /srv/www/*/logs/access.log || true
+          sudo journalctl -u step-ca --no-pager | tail -n 50

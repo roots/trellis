@@ -1,8 +1,63 @@
 ---
-- name: Add PHP PPA
-  apt_repository:
-    repo: "ppa:ondrej/php"
+- name: Remove legacy ondrej/php Launchpad sources
+  file:
+    path: "/etc/apt/sources.list.d/{{ item }}"
+    state: absent
+  loop:
+    # Created by Ansible's apt_repository module (how Trellis added the PPA)
+    - "ppa_ondrej_php_{{ ansible_facts['distribution_release'] }}.list"
+    # Created by add-apt-repository
+    - "ondrej-ubuntu-php-{{ ansible_facts['distribution_release'] }}.list"
+    - "ondrej-ubuntu-php-{{ ansible_facts['distribution_release'] }}.sources"
+
+- name: Remove legacy ondrej/php Launchpad key
+  file:
+    path: /etc/apt/trusted.gpg.d/ondrej_ubuntu_php.gpg
+    state: absent
+
+- name: Ensure apt keyrings directory exists
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Download Sury PHP signing key
+  get_url:
+    url: https://packages.sury.org/php/apt.gpg
+    dest: /etc/apt/keyrings/sury-php.gpg
+    mode: '0644'
+
+- name: Verify Sury PHP signing key fingerprint
+  command: gpg --show-keys --with-fingerprint --with-colons /etc/apt/keyrings/sury-php.gpg
+  register: sury_key_fpr
+  changed_when: false
+  check_mode: false
+
+- name: Assert Sury PHP signing key fingerprint
+  assert:
+    that:
+      - "'15058500A0235D97F5D10063B188E2B695BD4743' in sury_key_fpr.stdout"
+    fail_msg: "Sury PHP signing key fingerprint does not match expected value."
+
+- name: Remove legacy Sury PHP repository
+  file:
+    path: /etc/apt/sources.list.d/sury-php.list
+    state: absent
+
+- name: Add Sury PHP repository
+  deb822_repository:
+    name: sury-php
+    types: deb
+    uris: https://packages.sury.org/php/
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: main
+    signed_by: /etc/apt/keyrings/sury-php.gpg
+  register: sury_php_repo
+
+- name: Update apt cache for Sury PHP repository
+  apt:
     update_cache: yes
+  when: sury_php_repo is changed
   register: result
   until: result is success
   retries: 3
@@ -17,6 +72,14 @@
   loop: "{{ php_extensions | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
+
+- name: Remove Xdebug
+  apt:
+    name: "php*-xdebug"
+    state: absent
+    purge: true
+  when: (php_extensions | combine(apt_packages)).keys() | select('search', 'xdebug') | list | length == 0
+  notify: reload php-fpm
 
 - name: Ensure correct PHP version selected
   community.general.alternatives:
@@ -51,6 +114,7 @@
     src: php-fpm.ini.j2
     dest: /etc/php/{{ php_version }}/fpm/php.ini
     mode: '0644'
+  notify: reload php-fpm
 
 - name: Copy PHP-FPM configuration file
   template:
@@ -72,10 +136,17 @@
     mode: '0644'
   notify: reload php-fpm
 
+- name: Check for ImageMagick 6 policy.xml
+  stat:
+    path: /etc/ImageMagick-6/policy.xml
+  register: imagemagick6_policy
+
+# ImageMagick 7 (Ubuntu 26.04, Debian 13) doesn't block PDFs by default
 - name: Change ImageMagick policy.xml to allow for PDFs
   replace:
     path: /etc/ImageMagick-6/policy.xml
     regexp: '<policy domain="coder" rights="none" pattern="PDF" />'
     replace: '<policy domain="coder" rights="read" pattern="PDF" />'
     backup: no
+  when: imagemagick6_policy.stat.exists
   notify: reload php-fpm

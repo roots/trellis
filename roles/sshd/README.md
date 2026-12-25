@@ -24,54 +24,56 @@ There are [resources](#resources) for understanding each option.
 
 ## Customize via variables
 
-You may redefine any variable found in `templates/sshd_config.j2` or `templates/ssh_config.j2`. The default settings are viewable in `defaults/main.yml`. To override a setting, you could redefine your chosen variable in a file such as `group_vars/all/main.yml` or `group_vars/all/security.yml`. If you don't find a variable for the setting you need to change, you may need to [customize via child templates](#customize-via-child-templates).
-
-### Basic variable override
-
-Suppose you want your SSH server to `AcceptEnv`, whereas the Trellis default does not accept any env variables. You could find the relevant variable name in `templates/sshd_config.j2` or in `defaults/main.yml`, then redefine that variable in `group_vars/all/main.yml`. In this example, the relevant variable is `sshd_accept_env` and is formatted as a list.
-
-```
-# group_vars/all/main.yml
-
-sshd_accept_env:
-  - LANG
-  - LC_*
-```
-
-You may notice that `templates/ssh_config.j2` references some `ssh_<varname>` variables that are not included in `defaults/main.yml` and that default to a `sshd_<varname>` variable. Here is an example:
-```
-AddressFamily {{ ssh_address_family | default(sshd_address_family) }}
-```
-This pattern spares `defaults/main.yml` from having repetitious `ssh` and `sshd` definitions for all settings. You may still define custom values for any `ssh_<varname>` in your `group_vars` files.
-
-### `Ciphers`, `KexAlgorithms`, and `MACs`
-
-The variables for `Ciphers`, `KexAlgorithms`, and `MACs` are split into `<varname>_default` and `<varname>_extra` (e.g., `sshd_macs_default` and `sshd_macs_extra`). The `<varname>_default` contains a list you will probably not need to change. You may use `<varname>_extra` to supplement the default lists. SSH connections involving older systems may require some of the less secure options below.
+Options are defined as a map of OpenSSH option names to values. The defaults are `sshd_options_default` and `ssh_options_default` in `defaults/main.yml`. To change or add options, define `sshd_options_custom` (server) or `ssh_options_custom` (client) in a file such as `group_vars/all/security.yml`. Any option in [sshd_config](https://man.openbsd.org/sshd_config) or [ssh_config](https://man.openbsd.org/ssh_config) can be used.
 
 ```
 # group_vars/all/security.yml
 
-# Allow CBC mode ciphers (less secure)
-sshd_ciphers_extra:
-  - aes256-cbc
-  - aes192-cbc
-  - aes128-cbc
-
-# Accommodate older systems by allowing weaker kex algorithms (less secure)
-sshd_kex_algorithms_extra:
-  - diffie-hellman-group14-sha1
-  - diffie-hellman-group-exchange-sha1
-  - diffie-hellman-group1-sha1
-
-# Accommodate older systems by allowing weaker MACs (less secure)
-sshd_macs_extra:
-  - umac-128@openssh.com
-  - hmac-sha1
+sshd_options_custom:
+  ClientAliveInterval: 300
+  X11Forwarding: true
+  AcceptEnv:
+    - LANG
+    - LC_*
+  PrintMotd: []
 ```
+
+* Option names must match the case of the defaults to replace them (e.g., `MACs`).
+* `true` and `false` become `yes` and `no`.
+* A list adds a line for each item, for options that can be repeated (e.g., `AcceptEnv`, `HostKey`, `ListenAddress`, `Port`).
+* An empty list omits a default option.
+
+Use `sshd_permit_root_login` and `sshd_password_authentication` to set `PermitRootLogin` and `PasswordAuthentication`, because Trellis uses them outside of this role.
+
+The server and client options are independent. To change both, set the option in both variables.
+
+### Algorithms
+
+By default, weak algorithms are removed from OpenSSH's defaults with `-`, which may include `*` and `?` wildcards. To add algorithms to OpenSSH's defaults instead, use `+`. To use a fixed list, omit the prefix.
+
+A prefix applies to the whole list, so `+` can't be combined with the Trellis defaults' `-`. To allow an algorithm that Trellis removes, leave it out of your own `-` list.
+
+```
+# group_vars/all/security.yml
+
+sshd_options_custom:
+  # Allow hmac-sha1 (less secure)
+  MACs: -umac-64*,umac-128@openssh.com
+
+  # Allow CBC mode ciphers (less secure)
+  Ciphers: +aes256-cbc,aes192-cbc,aes128-cbc
+
+  # Accommodate older systems by adding weaker kex algorithms to OpenSSH's defaults (less secure)
+  KexAlgorithms: +diffie-hellman-group14-sha1
+```
+
+### Host keys
+
+The server uses OpenSSH's default host keys, except ECDSA. With OpenSSH 10.6 or newer, that includes a hybrid post-quantum `ssh-mldsa44-ed25519` key, which Trellis generates if it doesn't exist.
 
 ## Customize via child templates
 
-If you can't [customize via variables](#customize-via-variables) because the template doesn't include a variable for the setting you want to change, first check the [full configuration](#full-configuration) to verify that the default in effect is not what you want. If you need to make a change, you may create a child template to override the default template.
+If you can't [customize via variables](#customize-via-variables) (e.g., to add a `Match` block), first check the [full configuration](#full-configuration) to verify that the default in effect is not what you want. If you need to make a change, you may create a child template to override the default template.
 
 Create your child templates following the [Jinja template inheritance](http://jinja.pocoo.org/docs/latest/templates/#template-inheritance) docs and the guidelines below.
 

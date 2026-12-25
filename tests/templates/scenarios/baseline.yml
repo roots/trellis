@@ -10,6 +10,7 @@ site_hosts_canonical:
   - example.com
 site_hosts_redirects: []
 multisite_subdomains_wildcards: []
+sites_using_letsencrypt: []
 
 item:
   key: example.com

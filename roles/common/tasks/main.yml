@@ -12,7 +12,7 @@
   loop_control:
     label: "{{ item.key }}"
   when: item.value.site_hosts | rejectattr('canonical', 'defined') | list | count > 0
-  tags: [letsencrypt, wordpress]
+  tags: [wordpress]
 
 - name: Import PHP version specific vars
   include_vars: "{{ lookup('first_found', params) }}"
@@ -24,7 +24,7 @@
       paths:
         - "{{ playbook_dir }}/roles/php/vars/"
 
-  tags: [memcached, php, sshd]
+  tags: [memcached, php, redis, sshd]
 
 - name: Verify dict format for package component variables
   fail:
@@ -39,6 +39,8 @@
       memcached_packages_default: "{{ memcached_packages_default }}"
       memcached_packages_custom: "{{ memcached_packages_custom }}"
       php_extensions_default: "{{ php_extensions_default }}"
+      redis_packages_default: "{{ redis_packages_default }}"
+      redis_packages_custom: "{{ redis_packages_custom }}"
       sshd_packages_default: "{{ sshd_packages_default }}"
       sshd_packages_custom: "{{ sshd_packages_custom }}"
     package_vars_list_or_dict:
@@ -57,7 +59,7 @@
       {{ package_vars_list_or_dict | dict2items | map(attribute='key') | list
          | difference(package_vars_list_or_dict_valid_keys) }}
     package_vars_wrong_format: "{{ package_vars_dict_only_wrong | union(package_vars_list_or_dict_wrong) }}"
-  tags: [memcached, php, sshd]
+  tags: [memcached, php, redis, sshd]
 
 - name: Verify dict format for package combined variables
   fail:
@@ -68,9 +70,10 @@
       apt_packages: "{{ apt_packages }}"
       memcached_packages: "{{ memcached_packages }}"
       php_extensions: "{{ php_extensions }}"
+      redis_packages: "{{ redis_packages }}"
       sshd_packages: "{{ sshd_packages }}"
     package_vars_wrong_format: "{{ package_vars | dict2items | rejectattr('value', 'mapping') | map(attribute='key') | list }}"
-  tags: [memcached, php, sshd]
+  tags: [memcached, php, redis, sshd]
 
 - name: Clean old APT sources
   import_tasks: clean-apt-sources.yml
@@ -98,13 +101,21 @@
     regexp: ^(hosts\:((?!myhostname).)*)$
     state: present
 
-- block:
+# `ip_whitelist` (group_vars/all/security.yml) uses this IP in the ferm and
+# fail2ban roles.
+- when: env != 'development' and ssh_client_ip_lookup | default(true)
+  tags: [fail2ban, ferm]
+  block:
     - name: Retrieve SSH client IP
       ipify_facts:
       delegate_to: localhost
       become: no
-      when: env != 'development' and ssh_client_ip_lookup | default(true)
-      tags: [fail2ban, ferm]
+
+    # Facts aren't injected as top-level vars (inject_facts_as_vars = False), so
+    # expose the IP as a var for `ip_whitelist`.
+    - name: Set SSH client IP
+      set_fact:
+        ipify_public_ip: "{{ ansible_facts['ipify_public_ip'] }}"
   rescue:
     - name: Fail when unable to retrieve SSH client IP
       fail:

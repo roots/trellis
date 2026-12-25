@@ -64,31 +64,72 @@
     validate: "/usr/sbin/visudo -cf %s"
   when: web_sudoers[0] is defined
 
-- name: Replace all user SSH keys with first non-empty key
-  authorized_key:
-    user: "{{ item.name }}"
-    key: "{{ (item['keys'] | select('truthy') | list).0 }}"
-    exclusive: true
+- name: Ensure .ssh directories exist
+  file:
+    path: "~{{ item.name }}/.ssh"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.groups[0] }}"
+    mode: '0700'
   loop: "{{ users | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
-  when:
-    - reset_user_ssh_keys | default(false)
-    - (item['keys'] | select('truthy') | list | length) > 0
 
-- name: Add user SSH keys
-  authorized_key:
-    user: "{{ item.0.name }}"
-    key: "{{ item.1 }}"
-  loop: "{{ users | default([]) | subelements('keys') }}"
-  loop_control:
-    label: "{{ item.0.name }}"
+- name: Fetch user SSH keys from URLs
+  uri:
+    url: "{{ item }}"
+    return_content: true
+  loop: "{{ users | default([]) | map(attribute='keys', default=[]) | flatten | select('truthy') | select('match', 'https?://') | unique }}"
+  register: user_ssh_key_urls
+  check_mode: false
 
-- name: Add deploy SSH keys
-  authorized_key:
-    user: "{{ web_user }}"
-    key: "{{ lookup('file', item) }}"
-  with_fileglob: 'public_keys/*.pub'
+# Keys are managed as a block in authorized_keys rather than with the
+# authorized_key module, which rejects key types it doesn't know (like ML-DSA)
+- name: Manage user SSH keys
+  vars:
+    ssh_keys_marker: "# {mark} TRELLIS MANAGED SSH KEYS"
+    ssh_key_sources: >-
+      {{ item['keys'] | default([]) | select('truthy') | list
+         + (query('file', *query('fileglob', 'public_keys/*.pub')) if item.name == web_user else []) }}
+    ssh_key_lines: |
+      {% for source in ssh_key_sources %}
+      {{ user_ssh_key_urls.results | selectattr('item', 'equalto', source) | map(attribute='content') | first
+         if source is match('https?://') else source }}
+      {% endfor %}
+    ssh_keys: "{{ (ssh_key_lines | default('', true)).splitlines() | map('trim') | select | unique | join('\n') }}"
+  block:
+    - name: Add user SSH keys
+      blockinfile:
+        path: "~{{ item.name }}/.ssh/authorized_keys"
+        marker: "{{ ssh_keys_marker }}"
+        block: "{{ ssh_keys }}"
+        create: true
+        owner: "{{ item.name }}"
+        group: "{{ item.groups[0] }}"
+        mode: '0600'
+      loop: "{{ users | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - not (reset_user_ssh_keys | default(false) | bool)
+        - ssh_keys | length > 0
+
+    - name: Replace all user SSH keys
+      copy:
+        dest: "~{{ item.name }}/.ssh/authorized_keys"
+        content: |
+          {{ ssh_keys_marker | replace('{mark}', 'BEGIN') }}
+          {{ ssh_keys }}
+          {{ ssh_keys_marker | replace('{mark}', 'END') }}
+        owner: "{{ item.name }}"
+        group: "{{ item.groups[0] }}"
+        mode: '0600'
+      loop: "{{ users | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - reset_user_ssh_keys | default(false) | bool
+        - ssh_keys | length > 0
 
 - name: Check whether Ansible can connect as admin_user
   command: ansible {{ inventory_hostname }} -m ping -u {{ admin_user }} {{ cli_options | default('') }}

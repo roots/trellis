@@ -1,13 +1,22 @@
 ---
-- name: Add Nginx APT key
-  ansible.builtin.apt_key:
-    url: "https://nginx.org/keys/nginx_signing.key"
-    state: present
+- name: Fail if removed nginx_ppa variable is set
+  fail:
+    msg: "`nginx_ppa` has been replaced by `nginx_repo_uri`, `nginx_repo_suite` and `nginx_repo_signing_key`. Update your group_vars."
+  when: nginx_ppa is defined
 
-- name: Add Nginx PPA
-  apt_repository:
-    repo: "{{ nginx_ppa }}"
-    update_cache: yes
+- name: Remove legacy Nginx repository
+  file:
+    path: "/etc/apt/sources.list.d/nginx_org_packages_mainline_{{ ansible_facts['distribution'] | lower }}.list"
+    state: absent
+
+- name: Add Nginx repository
+  deb822_repository:
+    name: nginx
+    types: deb
+    uris: "{{ nginx_repo_uri }}"
+    suites: "{{ nginx_repo_suite }}"
+    components: nginx
+    signed_by: "{{ nginx_repo_signing_key }}"
   register: result
   until: result is success
   retries: 3
@@ -18,6 +27,24 @@
     name: "{{ nginx_package }}"
     state: "{{ nginx_package_state | default(apt_package_state) }}"
     update_cache: true
+
+- name: Install Nginx Acme module
+  ansible.builtin.apt:
+    name: nginx-module-acme
+    state: "{{ nginx_package_state | default(apt_package_state) }}"
+
+- name: Ensure modules-enabled directory exists
+  file:
+    path: "{{ nginx_path }}/modules-enabled"
+    state: directory
+    mode: '0755'
+
+- name: Enable Nginx Acme module
+  copy:
+    content: "load_module modules/ngx_http_acme_module.so;\n"
+    dest: "{{ nginx_path }}/modules-enabled/50-mod-http-acme.conf"
+    mode: '0644'
+  notify: restart nginx
 
 - name: Ensure site directories exist
   file:
@@ -33,6 +60,14 @@
     mode: '0700'
     path: "{{ nginx_path }}/ssl"
     state: directory
+
+- name: Create ACME state directory
+  file:
+    path: "{{ nginx_acme_state_path }}"
+    state: directory
+    owner: "{{ nginx_user.split()[0] }}"
+    mode: '0700'
+  when: sites_using_letsencrypt | length > 0
 
 - name: Copy h5bp configs
   copy:
@@ -55,8 +90,17 @@
     state: absent
   notify: reload nginx
 
+- name: Remove legacy Let's Encrypt cron job
+  file:
+    path: /etc/cron.d/letsencrypt-certificate-renewal
+    state: absent
+  when: sites_using_letsencrypt | length > 0
+
 - name: Enable Nginx to start on boot
   service:
     name: nginx
     enabled: yes
     state: started
+
+- name: Apply Nginx config changes
+  meta: flush_handlers
