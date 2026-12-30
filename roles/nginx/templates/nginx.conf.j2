@@ -128,6 +128,15 @@ http {
     application/xml;
   {% endblock %}
 
+  {% block cloudflare_real_ip -%}
+  {% if nginx_cloudflare_real_ip | bool -%}
+  real_ip_header CF-Connecting-IP;
+  {% for ip in nginx_cloudflare_ips.json.result.ipv4_cidrs + nginx_cloudflare_ips.json.result.ipv6_cidrs -%}
+  set_real_ip_from {{ ip }};
+  {% endfor -%}
+  {% endif -%}
+  {% endblock -%}
+
   {% block log_format -%}
   # Include $http_x_forwarded_for within default format used in log files
   log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '

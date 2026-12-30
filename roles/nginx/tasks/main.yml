@@ -76,6 +76,17 @@
     mode: '0755'
   notify: reload nginx
 
+- name: Get Cloudflare IP ranges
+  uri:
+    url: https://api.cloudflare.com/client/v4/ips
+  register: nginx_cloudflare_ips
+  until: nginx_cloudflare_ips.json.result.ipv4_cidrs | default([]) | length > 0
+  retries: 3
+  delay: 5
+  check_mode: false
+  when: nginx_cloudflare_real_ip | bool
+  tags: nginx-includes
+
 - name: Create nginx.conf
   template:
     src: "{{ nginx_conf }}"
