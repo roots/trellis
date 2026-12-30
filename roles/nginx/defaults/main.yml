@@ -12,6 +12,9 @@ nginx_fastcgi_buffers: 8 8k
 nginx_fastcgi_buffer_size: 8k
 nginx_fastcgi_read_timeout: 120s
 
+# Restore the visitor's IP for sites behind Cloudflare. Trusts Cloudflare's current IP ranges, fetched on each provision.
+nginx_cloudflare_real_ip: false
+
 # Fastcgi cache params
 nginx_cache_path: /var/cache/nginx
 nginx_cache_key_storage_size: 10m
